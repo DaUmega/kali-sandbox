@@ -1,7 +1,7 @@
 # kali-sandbox manager for Windows PowerShell.
 # macOS and Linux: use manage.sh instead.
 # Usage:
-#   .\manage.ps1 [-Shared] [-Fresh] [-Memory 4g] [-Cpus 4]
+#   .\manage.ps1 [-Shared] [-Fresh] [-Gpu] [-Memory 4g] [-Cpus 4]
 #   .\manage.ps1 stop
 #   .\manage.ps1 reset
 #   .\manage.ps1 purge
@@ -10,6 +10,7 @@ param(
   [Parameter(Position=0)][string]$Command = "cli",
   [switch]$Shared,
   [switch]$Fresh,
+  [switch]$Gpu,
   [string]$Memory = "4g",
   [string]$Cpus = "4"
 )
@@ -21,10 +22,6 @@ Set-Location $PSScriptRoot
 # missing, Docker creates it with the wrong owner and kali
 # cannot write to it.
 New-Item -ItemType Directory -Force -Path "$PSScriptRoot\shared" | Out-Null
-
-# GPU is used when the host has an NVIDIA GPU, so hashcat can
-# use it. Needs the NVIDIA Container Toolkit on the host.
-$hasGpu = [bool](Get-Command nvidia-smi -ErrorAction SilentlyContinue)
 
 # No arguments prints help. Flags open a shell without
 # needing cli, and cli is accepted too but means the same.
@@ -100,7 +97,7 @@ function Test-NeedsRecreate {
 function Get-RunArgs {
   $runArgs = @("run", "-d", "--name", "kali-sandbox", "--hostname", "kali-sandbox",
     "--privileged", "--restart", "no")
-  if ($hasGpu) { $runArgs += "--gpus", "all" }
+  if ($Gpu) { $runArgs += "--gpus", "all" }
   $runArgs += "-v", "kali-home:/home/kali"
   if ($Shared) { $runArgs += "-v", "$PWD\shared:/home/kali/shared" }
   if ($Memory) { $runArgs += "--memory", $Memory }
@@ -120,7 +117,7 @@ function Invoke-Cli {
   $term = if ($env:TERM) { $env:TERM } else { "xterm-256color" }
   if ($Fresh) {
     $runArgs = @("run", "--rm", "-it", "--privileged", "--hostname", "kali-sandbox", "-e", "TERM=$term")
-    if ($hasGpu) { $runArgs += "--gpus", "all" }
+    if ($Gpu) { $runArgs += "--gpus", "all" }
     if ($Shared) { $runArgs += "-v", "$PWD\shared:/home/kali/shared" }
     if ($Memory) { $runArgs += "--memory", $Memory }
     if ($Cpus) { $runArgs += "--cpus", $Cpus }
@@ -197,7 +194,7 @@ switch ($Command) {
   "help" {
     Write-Host "kali-sandbox manager for Windows"
     Write-Host ""
-    Write-Host "  .\manage.ps1 [-Shared] [-Fresh] [-Memory 4g] [-Cpus 4]   open a shell in the box"
+    Write-Host "  .\manage.ps1 [-Shared] [-Fresh] [-Gpu] [-Memory 4g] [-Cpus 4]   open a shell in the box"
     Write-Host "  .\manage.ps1 stop                        stop it, keep image and saved home"
     Write-Host "  .\manage.ps1 reset                       delete container, image and saved home"
     Write-Host "  .\manage.ps1 purge                       reset, plus delete the downloaded Kali base image"

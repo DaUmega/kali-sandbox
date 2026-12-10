@@ -2,7 +2,7 @@
 # kali-sandbox manager for macOS and Linux.
 # Windows: use manage.ps1 in PowerShell, or this script in Git Bash / WSL.
 # Usage:
-#   ./manage.sh [--shared] [--fresh] [--memory 4g] [--cpus 4]
+#   ./manage.sh [--shared] [--fresh] [--gpu] [--memory 4g] [--cpus 4]
 #   ./manage.sh stop
 #   ./manage.sh reset
 #   ./manage.sh purge
@@ -12,12 +12,9 @@ cd "$(dirname "$0")"
 
 SHARED=0
 FRESH=0
+GPU=0
 MEMORY="4g"
 CPUS="4"
-# GPU is used when the host has an NVIDIA GPU, so hashcat can
-# use it. Needs the NVIDIA Container Toolkit on the host.
-HAS_GPU=0
-command -v nvidia-smi >/dev/null 2>&1 && HAS_GPU=1
 
 die() { echo "error: $*" >&2; exit 1; }
 
@@ -79,7 +76,7 @@ needs_recreate() {
 run_args() {
   args=(run -d --name kali-sandbox --hostname kali-sandbox
     --privileged --restart no)
-  if [ "$HAS_GPU" = 1 ]; then args+=(--gpus all); fi
+  if [ "$GPU" = 1 ]; then args+=(--gpus all); fi
   args+=(-v kali-home:/home/kali)
   # Only pass USB through if the host has it. On a Linux host
   # without /dev/bus/usb, docker run fails instead of starting.
@@ -105,7 +102,7 @@ cmd_cli() {
   term="${TERM:-xterm-256color}"
   if [ "$FRESH" = 1 ]; then
     args=(run --rm -it --privileged --hostname kali-sandbox -e TERM="$term")
-    if [ "$HAS_GPU" = 1 ]; then args+=(--gpus all); fi
+    if [ "$GPU" = 1 ]; then args+=(--gpus all); fi
     if [ "$(uname -s)" = "Linux" ] && [ -e /dev/bus/usb ]; then args+=(--device /dev/bus/usb -v /dev/bus/usb:/dev/bus/usb); fi
     if [ "$SHARED" = 1 ]; then args+=(-v "$PWD/shared:/home/kali/shared"); fi
     if [ -n "$MEMORY" ]; then args+=(--memory "$MEMORY"); fi
@@ -190,6 +187,7 @@ while [ "$#" -gt 0 ]; do
   case "$1" in
     --shared) SHARED=1 ;;
     --fresh) FRESH=1 ;;
+    --gpu) GPU=1 ;;
     --memory) MEMORY="${2:-}"; [ -z "$MEMORY" ] && die "--memory needs a value, for example --memory 4g"; shift ;;
     --cpus) CPUS="${2:-}"; [ -z "$CPUS" ] && die "--cpus needs a value, for example --cpus 2"; shift ;;
     *) die "unknown option: $1" ;;

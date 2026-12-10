@@ -11,8 +11,9 @@ same commands on Windows, macOS and Linux.
   included, they need a desktop.
 - Terminal inside the box
 - USB on by default, no host folder mounted by default
-- GPU access when the host has an NVIDIA GPU, so hashcat
-  can use it. Needs the NVIDIA Container Toolkit on the host.
+- GPU access with `--gpu` when the host has an NVIDIA GPU,
+  so hashcat can use it. Needs the NVIDIA Container Toolkit
+  on the host. Without it, the box starts normally with no GPU.
 - Non-root user `kali`, with sudo
 
 ## Requirements
@@ -41,14 +42,14 @@ Run `./manage.sh` with no arguments to see help.
 ## Commands
 
 ```sh
-./manage.sh [--shared] [--fresh] [--memory 4g] [--cpus 4]
+./manage.sh [--shared] [--fresh] [--gpu] [--memory 4g] [--cpus 4]
 ./manage.sh stop
 ./manage.sh reset
 ./manage.sh purge
 ```
 
 Windows uses the same flags, PowerShell style:
-`.\manage.ps1 -Shared -Fresh -Memory 4g -Cpus 4`,
+`.\manage.ps1 -Shared -Fresh -Gpu -Memory 4g -Cpus 4`,
 `.\manage.ps1 stop`, `.\manage.ps1 reset`, `.\manage.ps1 purge`.
 
 - No command needed when you pass flags: `./manage.sh --shared`
@@ -70,6 +71,10 @@ Windows uses the same flags, PowerShell style:
 - `--fresh`: use-then-burn box instead. Home is not saved,
   files are gone after you exit the shell. Saved home is untouched,
   the next plain run brings it back.
+- `--gpu`: give the box access to the host NVIDIA GPU, so
+  hashcat can use it. Needs the NVIDIA Container Toolkit on
+  the host. Only use it on a machine that has it, otherwise
+  Docker fails to start the box.
 - `--memory 4g` / `--cpus 4`: default is 4g of memory and
   4 CPUs. Pass different values to change them. Use 0 for
   no limit, on a fresh box, run `stop` first if changing
