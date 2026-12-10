@@ -1,0 +1,2 @@
+Put files to share with the sandbox here.
+They appear at /home/kali/shared inside Kali, only with --shared.
