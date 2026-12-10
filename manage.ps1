@@ -85,12 +85,19 @@ function Apply-Limits {
 
 # Mounts cannot be added to an existing container. They need a recreate.
 # The persistent box always saves home, so a missing home mount needs one too.
+# GPU cannot be added to or removed from an existing container either.
+# A box created with --gpus all keeps that request, so starting it on a
+# machine without a usable GPU fails even when this run does not ask for one.
 function Test-NeedsRecreate {
   $mounts = docker inspect -f "{{ range .Mounts }}{{ .Destination }} {{ end }}" kali-sandbox
   $destinations = $mounts -split "\s+" | Where-Object { $_ }
   if ($Shared -and -not ($destinations -contains "/home/kali/shared")) { return $true }
   if ((-not $Shared) -and ($destinations -contains "/home/kali/shared")) { return $true }
   if (-not ($destinations -contains "/home/kali")) { return $true }
+  $devReq = docker inspect -f "{{json .HostConfig.DeviceRequests}}" kali-sandbox
+  $hasGpu = $devReq -match "gpu"
+  if ($Gpu -and -not $hasGpu) { return $true }
+  if ((-not $Gpu) -and $hasGpu) { return $true }
   return $false
 }
 
@@ -129,12 +136,12 @@ function Invoke-Cli {
   $running = docker ps --filter "name=^kali-sandbox$" --format "{{.Status}}"
   if ($running) {
     Apply-Limits
-    if (Test-NeedsRecreate) { Write-Host "Note: mount changes need a restart. Run stop, then run again with the new flags." }
+    if (Test-NeedsRecreate) { Write-Host "Note: mount or GPU changes need a restart. Run stop, then run again with the new flags." }
   } else {
     $exists = docker ps -a --filter "name=^kali-sandbox$" --format "{{.Status}}"
     if ($exists) {
       if (Test-NeedsRecreate) {
-        Write-Host "Recreating the container to change mounts. Home in the saved volume is kept."
+        Write-Host "Recreating the container. Home in the saved volume is kept."
         docker rm kali-sandbox | Out-Null
         Assert-Ok "docker rm"
         $runArgs = Get-RunArgs

@@ -57,6 +57,9 @@ apply_limits() {
 
 # Mounts cannot be added to an existing container. They need a recreate.
 # The persistent box always saves home, so a missing home mount needs one too.
+# GPU cannot be added to or removed from an existing container either.
+# A box created with --gpus all keeps that request, so starting it on a
+# machine without a usable GPU fails even when this run does not ask for one.
 needs_recreate() {
   mounts="$(docker inspect -f '{{ range .Mounts }}{{ .Destination }} {{ end }}' kali-sandbox)"
   case " $mounts " in
@@ -67,9 +70,16 @@ needs_recreate() {
     *" /home/kali "*) home_ok=1 ;;
     *) home_ok=0 ;;
   esac
+  devreq="$(docker inspect -f '{{json .HostConfig.DeviceRequests}}' kali-sandbox)"
+  case "$devreq" in
+    *[Gg][Pp][Uu]*) gpu_ok=1 ;;
+    *) gpu_ok=0 ;;
+  esac
   if [ "$SHARED" = 1 ] && [ "$shared_ok" = 0 ]; then return 0; fi
   if [ "$SHARED" = 0 ] && [ "$shared_ok" = 1 ]; then return 0; fi
   if [ "$home_ok" = 0 ]; then return 0; fi
+  if [ "$GPU" = 1 ] && [ "$gpu_ok" = 0 ]; then return 0; fi
+  if [ "$GPU" = 0 ] && [ "$gpu_ok" = 1 ]; then return 0; fi
   return 1
 }
 
@@ -113,10 +123,10 @@ cmd_cli() {
   fi
   if container_running; then
     apply_limits
-    if needs_recreate; then echo "Note: mount changes need a restart. Run stop, then run again with the new flags."; fi
+    if needs_recreate; then echo "Note: mount or GPU changes need a restart. Run stop, then run again with the new flags."; fi
   elif container_exists; then
     if needs_recreate; then
-      echo "Recreating the container to change mounts. Home in the saved volume is kept."
+      echo "Recreating the container. Home in the saved volume is kept."
       docker rm kali-sandbox >/dev/null || die "could not remove the old container"
       run_args
       docker "${args[@]}" >/dev/null || die "docker run failed"

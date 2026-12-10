@@ -74,7 +74,8 @@ Windows uses the same flags, PowerShell style:
 - `--gpu`: give the box access to the host NVIDIA GPU, so
   hashcat can use it. Needs the NVIDIA Container Toolkit on
   the host. Only use it on a machine that has it, otherwise
-  Docker fails to start the box.
+  Docker fails to start the box. Turning it on or off
+  recreates the container, home in the saved volume is kept.
 - `--memory 4g` / `--cpus 4`: default is 4g of memory and
   4 CPUs. Pass different values to change them. Use 0 for
   no limit, on a fresh box, run `stop` first if changing
